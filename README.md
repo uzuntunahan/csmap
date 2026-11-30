@@ -1,121 +1,39 @@
-# CS2 Demo to 2D Replay (AWPy)
+# CS2 TactiQ — 2D Replay & Tactical AI Studio
 
-This project extracts rich data from a CS2 `.dem` file with AWPy and renders it in `replay_tool.html` as a 2D replay.
+Modern FastAPI + Polars/Parquet + React/TypeScript/Tailwind CS2 demo analyzer and 2D replay viewer.
 
-## What Is Extracted
+## What Changed in Phase 1
+- **Official Valve CS2 Radar Alignment:** Replaces demo-observed min/max bounding boxes with official `pos_x`, `pos_y`, `scale`, and `z_cutoff` projection (`~/.awpy/maps/map-data.json` + built-in verified fallbacks) so player, utility, and bomb positions match the `1024×1024` radar PNGs accurately.
+- **FastAPI + Parquet Cache (`backend/`):** Parses `.dem` files once via `awpy` and stores Zstd-compressed Parquet tables under `data/cache/<demo_id>/`. Rounds load on-demand in milliseconds instead of loading 380 MB JSONs in the browser.
+- **Modern Replay Studio (`frontend/`):** React + TypeScript + Tailwind CSS + 60 FPS interpolated HTML5 Canvas with pan/zoom, live scoreboard, kill feed, clickable timeline, deterministic tactical analysis, and a dual-mode **AI Coach** tab (Cloud API or Local ≤4GB VRAM 4-bit LLM).
 
-- Player state: name, steamid, team, position `(X, Y, Z)`, health, armor, weapon, and money if available
-- Events: kills, damages, shots, smokes, infernos, and bomb events
-- Bomb data:
-- Event records such as `plant`, `defuse`, and `explode`
-- Bomb carrier route (`bomb_carrier_path`) when `has_bomb` is available
-- Utility data:
-- Grenade trajectories (`grenades`)
-- Grenade landing points (`grenade_landings`)
+## Quick Start (Windows)
 
-## Data Extraction Options
+1. Install backend dependencies:
+   ```powershell
+   py -m pip install -r backend/requirements.txt
+   ```
+2. Install frontend dependencies:
+   ```powershell
+   cd frontend
+   npm install
+   cd ..
+   ```
+3. Run both backend (`127.0.0.1:8000`) and frontend (`localhost:5173`) by double-clicking or running:
+   ```cmd
+   start_dev.bat
+   ```
 
-### Option 1: Notebook (step by step)
+## AI Coach LLM Configuration (Optional)
+- **Cloud API mode:** Set `LLM_API_KEY` (and optionally `LLM_API_BASE`, `LLM_MODEL` — defaults to OpenAI-compatible Gemini endpoint `gemini-2.5-flash`).
+- **Local ≤4GB VRAM mode (4-bit GGUF):** Run e.g. `ollama run qwen2.5:3b` (uses ~2.3–2.6 GB VRAM, fits comfortably on RTX 3050 Ti 4 GB). Optionally set `LOCAL_LLM_URL` and `LOCAL_LLM_MODEL`.
+- Without an active LLM, the AI Coach tab still generates a grounded deterministic TR/EN fallback summary from `tactical_json`.
 
-Use `demo_to_data.ipynb` if you want to inspect the data while exporting.
+## Roadmap (MVP Map: `de_mirage`)
+- **Phase 1 (Done):** Official radar projection fix, FastAPI + Parquet backend, React/TS/Tailwind replay UI, dual-mode LLM adapter.
+- **Phase 2:** Batch `awpy` + `polars` feature pipeline for `de_mirage` pro/FACEIT demos with exponential recency weighting ($w(t) = e^{-\lambda \cdot \text{days}}$).
+- **Phase 3:** Colab GPU training of Win-Probability / Mistake Attribution (Temporal Transformer/GRU) + Strategy Clustering + Evidence-Backed Anti-Strat Matcher (local inference ≤350 MB VRAM).
+- **Phase 4:** Direct DL outputs wired into `tactical_json` and QLoRA fine-tuned EN/TR local 4-bit LLM coach.
 
-1. Open `demo_to_data.ipynb` in VS Code.
-2. Select a Python 3 kernel.
-3. Run cells in order.
-4. The notebook generates `demo_data.json` in the final export cell.
-
-### Option 2: Command Line Script (single run)
-
-Use `extract_demo_data.py` for repeatable one command exports.
-
-```bash
-py -m pip install awpy polars
-py extract_demo_data.py vita-auro.dem -o demo_data.json --tick-sample 4 --grenade-sample 2
-```
-
-Arguments:
-
-- `--tick-sample`: keeps one of every N ticks to reduce output size
-- `--grenade-sample`: sparsifies grenade trajectory rows
-- `--verbose`: enables AWPy parse logs
-
-Note: On Windows, prefer `py` instead of `python`.
-
-## Notebook vs Script
-
-Both produce `demo_data.json`, but they are not exactly the same workflow.
-
-- Notebook:
-- Interactive analysis plus export
-- Better for exploring tables and verifying data manually
-
-- Script:
-- One shot export from CLI
-- Better for automation and consistent output
-- Uses tick sampling that preserves all player rows for kept ticks
-
-## Replay Tool Usage
-
-1. Open `replay_tool.html` in a browser.
-2. Load `demo_data.json`.
-3. Select rounds, scrub with the tick slider, or press play.
-
-## Visual Features in Replay Tool
-
-- Bomb carrier route as a dashed path
-- Grenade landing markers by utility type
-- Round timeline panel for kill and bomb events
-- Algorithmic Analysis panel with deterministic round signals
-- Player trail view for recent movement
-- Optional map image layer from `meta.map_image`
-- Per map alignment controls (scale and X/Y offset) stored in localStorage
-
-## Algorithmic Analysis (Rule Engine + ML-ready Features)
-
-The exporter now adds two round-level outputs to `demo_data.json`:
-
-- `round_features`: compact numerical/categorical features per round
-- `round_rule_analysis`: deterministic rules triggered from those features
-
-These are shown in the replay tool under **Algorithmic Analysis**.
-
-### Why this matters
-
-- Makes replay feedback explainable without relying on an LLM
-- Provides ready-to-train tabular data for XGBoost/LightGBM
-- Keeps runtime cheap by computing features once at export time
-
-### Critical points
-
-- Do not train/evaluate with random row split only. Split by demo/match to avoid leakage.
-- If you want live predictions during a round, never use post-round fields (e.g. winner, explode, defuse) as model inputs.
-- Keep rules deterministic and versioned so output comparisons stay stable between releases.
-- Re-export JSON after script updates; old JSON files do not include new analysis keys.
-
-## Optional Map Image
-
-- In export data, set `meta.map_image` to a local path or URL
-- Example: `maps/de_dust2.png`
-- Toggle map visibility with the `Map` checkbox in the controls
-
-## Troubleshooting
-
-- Extra props such as `cash` or `has_bomb` may be unavailable depending on demo or AWPy version
-- The script falls back to base player props if extended parsing fails
-
-### Python Not Found on Windows
-
-1. Check launcher:
-
-```bash
-py --version
-```
-
-2. Install packages and run script:
-
-```bash
-py -m pip install awpy polars
-py extract_demo_data.py vita-auro.dem -o demo_data.json
-```
-
-3. If needed, create a clean environment with Anaconda or another Python environment manager.
+## Legacy CLI Exporter
+`extract_demo_data.py` remains available for standalone JSON exports and now also embeds `meta.map_overview`.

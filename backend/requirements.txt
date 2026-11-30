@@ -1,0 +1,7 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
+polars>=1.0.0
+pyarrow>=16.0.0
+awpy>=2.0.0
+pydantic>=2.7.0
