@@ -1159,6 +1159,11 @@ def build_export(demo: Demo, args: argparse.Namespace) -> dict[str, Any]:
     map_bounds = compute_map_bounds(demo.ticks)
     map_image = detect_map_image(map_name)
     map_calibration = detect_map_calibration(map_name)
+    try:
+        from backend.map_registry import get_map_overview
+        map_overview = get_map_overview(map_name)
+    except Exception:
+        map_overview = None
 
     return {
         "meta": {
@@ -1169,6 +1174,7 @@ def build_export(demo: Demo, args: argparse.Namespace) -> dict[str, Any]:
             "tick_sample": tick_sample,
             "grenade_sample": grenade_sample,
             "map_bounds": map_bounds,
+            "map_overview": map_overview,
             "map_image": map_image,
             "map_calibration": map_calibration,
             "has_bomb_carrier_path": len(bomb_carrier_path) > 0,

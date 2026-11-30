@@ -1,0 +1,11 @@
+/icons/
+/raw_demos/
+/data/
+/maps/
+/.vscode/
+/frontend/node_modules/
+/frontend/dist/
+__pycache__/
+backend/__pycache__/
+*.pyc
+*.tsbuildinfo
